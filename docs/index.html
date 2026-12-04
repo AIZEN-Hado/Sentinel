@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel: lightweight security for Linux</title>
+<meta name="description" content="One Python file. No dependencies. Watches processes, traffic and files, and flags secrets and prompt injection.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234ade80' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0d10;--fg:#f2f4f7;--mut:#8b94a1;--line:#232830;--card:#12161b;--acc:#4ade80}
+@media (prefers-color-scheme:light){:root{--bg:#fafafa;--fg:#101318;--mut:#5b6573;--line:#e2e5ea;--card:#fff;--acc:#16a34a}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:680px;margin:0 auto;padding:72px 24px 96px}
+.mark{width:44px;height:44px;color:var(--acc)}
+h1{font-size:clamp(40px,9vw,64px);line-height:1.05;letter-spacing:-.03em;margin:20px 0 12px}
+.lead{font-size:20px;color:var(--mut);margin:0 0 32px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+a.btn{display:inline-block;padding:11px 20px;border-radius:10px;text-decoration:none;font-weight:600;font-size:16px;border:1px solid var(--line);color:var(--fg)}
+a.btn.pri{background:var(--acc);border-color:var(--acc);color:#04210f}
+a.btn:hover{transform:translateY(-1px)}
+a.btn:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);margin:72px 0 20px;font-weight:600}
+.item{padding:20px 0;border-top:1px solid var(--line)}
+.item:last-child{border-bottom:1px solid var(--line)}
+.item h3{margin:0 0 4px;font-size:19px}
+.item p{margin:0 0 12px;color:var(--mut)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.5px}
+.cmd{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 70px 12px 14px;overflow-x:auto;white-space:pre}
+.cmd button{position:absolute;right:8px;top:8px;background:none;border:1px solid var(--line);color:var(--mut);border-radius:6px;font:inherit;font-size:12px;padding:3px 9px;cursor:pointer}
+.cmd button:hover{color:var(--fg)}
+ul{padding-left:20px;color:var(--mut)}
+li{margin:6px 0}
+li b{color:var(--fg);font-weight:600}
+footer{margin-top:72px;color:var(--mut);font-size:15px;border-top:1px solid var(--line);padding-top:24px}
+footer a{color:var(--fg)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}a.btn:hover{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><circle cx="12" cy="11" r="2.6"/></svg>
+  <h1>Sentinel</h1>
+  <p class="lead">Lightweight security for Linux. One file, no dependencies. It watches, it tells you why, and it leaves the decisions to you.</p>
+  <div class="btns">
+    <a class="btn pri" href="https://github.com/AIZEN-Hado/Sentinel">View on GitHub</a>
+    <a class="btn" href="#start">Get started</a>
+  </div>
+
+  <h2>What it does</h2>
+  <div class="item">
+    <h3>Watches processes and network</h3>
+    <p>Flags miners, reverse shells, programs running from temp folders, and traffic on backdoor ports.</p>
+    <div class="cmd"><code>python3 sentinel.py watch</code><button type="button">Copy</button></div>
+  </div>
+  <div class="item">
+    <h3>Shows who talks to whom</h3>
+    <p>A plain list of apps and the servers they connect to, with an allowlist and firewall rules you can review.</p>
+    <div class="cmd"><code>python3 sentinel.py fw report</code><button type="button">Copy</button></div>
+  </div>
+  <div class="item">
+    <h3>Catches ransomware early</h3>
+    <p>Decoy files and change detection. If files start looking encrypted, it alerts and can pause the process doing it.</p>
+    <div class="cmd"><code>python3 sentinel.py canary watch ~/Documents --freeze</code><button type="button">Copy</button></div>
+  </div>
+  <div class="item">
+    <h3>Guards against AI risk</h3>
+    <p>Scans text for leaked keys, prompt injection and dangerous commands before you paste it or run it.</p>
+    <div class="cmd"><code>python3 sentinel.py guard prompt.txt</code><button type="button">Copy</button></div>
+  </div>
+
+  <h2 id="start">Get started</h2>
+  <div class="cmd"><code>git clone https://github.com/AIZEN-Hado/Sentinel
+cd Sentinel
+python3 sentinel.py watch</code><button type="button">Copy</button></div>
+
+  <h2>Safe by default</h2>
+  <ul>
+    <li><b>Read-only.</b> The only action it can take is pausing a process, which you can undo.</li>
+    <li><b>No installs.</b> Python 3 standard library only.</li>
+    <li><b>Firewall rules are printed, never applied.</b></li>
+    <li><b>Secrets are never shown.</b> Reports mask what they find.</li>
+  </ul>
+
+  <h2>Honest limits</h2>
+  <p style="color:var(--mut)">Sentinel uses simple rules and checks every second or two. A determined attacker can get around it. Use it next to an antivirus, not instead of one. Linux only.</p>
+
+  <footer>MIT licensed. <a href="https://github.com/AIZEN-Hado/Sentinel">Source on GitHub</a>.</footer>
+</main>
+<script>
+document.querySelectorAll('.cmd button').forEach(function(b){
+  b.addEventListener('click',function(){
+    var t=b.parentNode.querySelector('code').textContent;
+    try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)},function(){b.textContent='Press Ctrl+C'})}
+    catch(e){b.textContent='Press Ctrl+C'}
+  });
+});
+</script>
+</body>
+</html>

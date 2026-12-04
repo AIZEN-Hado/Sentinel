@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-labelledby="t d">
+  <title id="t">Sentinel</title>
+  <desc id="d">Lightweight security toolkit for Linux. One file, no dependencies.</desc>
+  <style>
+    .bg{fill:#0b0d10}.fg{fill:#f2f4f7}.mut{fill:#8b94a1}.acc{stroke:#4ade80}.accf{fill:#4ade80}.line{stroke:#232830}
+    @media (prefers-color-scheme: light){.bg{fill:#fafafa}.fg{fill:#101318}.mut{fill:#5b6573}.acc{stroke:#16a34a}.accf{fill:#16a34a}.line{stroke:#e2e5ea}}
+    text{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  </style>
+  <rect class="bg" width="1200" height="320" rx="20"/>
+  <g transform="translate(110 100)" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path class="acc" d="M60 0 L120 22 V70 C120 110 94 138 60 152 C26 138 0 110 0 70 V22 Z"/>
+    <circle class="acc" cx="60" cy="72" r="22"/>
+    <circle class="accf" cx="60" cy="72" r="7" stroke="none"/>
+  </g>
+  <text class="fg" x="290" y="150" font-size="76" font-weight="700" letter-spacing="-2">Sentinel</text>
+  <text class="mut" x="292" y="196" font-size="28">Lightweight security for Linux. One file. No dependencies.</text>
+  <line class="line" x1="292" y1="232" x2="1090" y2="232" stroke-width="2"/>
+  <g class="mono mut" font-size="21">
+    <text x="292" y="274">watch</text>
+    <text x="440" y="274">fw</text>
+    <text x="540" y="274">canary</text>
+    <text x="700" y="274">guard</text>
+  </g>
+  <g class="mut" font-size="19">
+    <text x="364" y="274">processes</text>
+    <text x="468" y="274">traffic</text>
+    <text x="634" y="274">ransomware</text>
+    <text x="772" y="274">secrets &amp; AI risk</text>
+  </g>
+</svg>

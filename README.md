@@ -17,9 +17,21 @@ sentinel fw report             # which app talks to which server
 sentinel canary init ~/Documents
 sentinel canary watch ~/Documents --freeze
 sentinel guard prompt.txt      # secrets, prompt injection, dangerous commands
+
+sudo sentinel dashboard        # simple web dashboard at http://127.0.0.1:7777
 ```
 
 Run `watch` as root for instant detection and to see other users' connections.
+
+## Dashboard
+
+```bash
+sudo sentinel dashboard --canary ~/Documents
+```
+
+Open http://127.0.0.1:7777. You get a plain-language page with an all-clear or needs-attention banner, a live activity list, which programs are talking to the internet, the folders under ransomware watch, and a box to check text for secrets and tricks before you paste it.
+
+It runs the monitors for you and is reachable from this computer only: it listens on `127.0.0.1`, needs a random per-run token for every request, rejects other host names, and draws everything as text so a hostile program name cannot inject script.
 
 ## What each part does
 
@@ -36,7 +48,7 @@ Run `watch` as root for instant detection and to see other users' connections.
 - **Instant process detection.** As root, `watch` subscribes to the kernel's process events, so even a program that runs for 10 ms is seen. Without root it falls back to polling and tells you so.
 - **Instant connection detection.** With root, a tiny eBPF program (source in [`ebpf/`](ebpf/connect.bpf.c), compiled object included, so you do not need clang) reports every TCP connection the moment a program starts it, with the exact program and pid. It catches attempts that are gone within a millisecond, which a `/proc` scan can never see. If eBPF cannot load, `watch` says why and falls back to scanning every 500 ms.
 - **Instant file detection.** `canary` uses inotify, so it reacts as files are written. Encrypted-looking files are found by entropy, and real zip, image, video and PDF files are recognised and skipped so they do not cause false alarms.
-- **Small and checkable.** A handful of dependencies (`libc`, `regex`, `sha2`, plus `aya` for eBPF), 17 unit tests, and `unsafe` only in the thin system-call layer.
+- **Small and checkable.** A handful of dependencies (`libc`, `regex`, `sha2`, plus `aya` for eBPF), 23 unit tests, and `unsafe` only in the thin system-call layer.
 
 ## Safe by default
 

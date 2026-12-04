@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234ade80' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0d10;--fg:#f2f4f7;--mut:#8b94a1;--line:#232830;--card:#12161b;--acc:#4ade80;--red:#f87171;--amb:#fbbf24;--redbg:rgba(248,113,113,.12);--ambbg:rgba(251,191,36,.12);--grnbg:rgba(74,222,128,.12)}
+@media (prefers-color-scheme:light){:root{--bg:#fafafa;--fg:#101318;--mut:#5b6573;--line:#e2e5ea;--card:#fff;--acc:#16a34a;--red:#dc2626;--amb:#b45309;--redbg:rgba(220,38,38,.08);--ambbg:rgba(180,83,9,.09);--grnbg:rgba(22,163,74,.09)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:920px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+header svg{width:30px;height:30px;color:var(--acc);flex:none}
+h1{font-size:24px;letter-spacing:-.02em;margin:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut);background:var(--card)}
+.chip.ok{color:var(--acc);border-color:transparent;background:var(--grnbg)}
+.chip.warn{color:var(--amb);border-color:transparent;background:var(--ambbg)}
+.banner{border-radius:14px;padding:18px 20px;margin-bottom:16px;border:1px solid var(--line);background:var(--card)}
+.banner b{display:block;font-size:20px;letter-spacing:-.01em}
+.banner span{color:var(--mut)}
+.banner.good{background:var(--grnbg);border-color:transparent}.banner.good b{color:var(--acc)}
+.banner.bad{background:var(--redbg);border-color:transparent}.banner.bad b{color:var(--red)}
+.tip{font-size:14px;color:var(--amb);background:var(--ambbg);border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.tile .n{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.tile .l{font-size:13px;color:var(--mut)}
+.tile.red .n{color:var(--red)}.tile.amb .n{color:var(--amb)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin:0 0 4px;font-weight:600}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.row{display:flex;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.row:first-of-type{border-top:0}
+.time{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut);flex:none}
+.badge{font-size:11px;font-weight:700;letter-spacing:.05em;padding:2px 7px;border-radius:6px;flex:none;text-transform:uppercase}
+.badge.alert{background:var(--redbg);color:var(--red)}.badge.warn{background:var(--ambbg);color:var(--amb)}.badge.info{background:var(--line);color:var(--mut)}
+.badge.good{background:var(--grnbg);color:var(--acc)}
+.msg{word-break:break-word;min-width:0}
+.empty{color:var(--mut);padding:10px 0;font-size:15px}
+.feed{max-height:420px;overflow:auto}
+label.toggle{font-size:14px;color:var(--mut);display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.bar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+details{border-top:1px solid var(--line);padding:9px 0}
+details:first-of-type{border-top:0}
+summary{cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";color:var(--mut);width:12px}
+details[open] summary::before{content:"▾"}
+.app{font-weight:600}
+.cnt{color:var(--mut);font-size:14px}
+.remote{font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 0 0 22px;color:var(--mut)}
+.remote.ext{color:var(--fg)}.remote .why{color:var(--red);font-family:inherit}
+textarea{width:100%;min-height:120px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px;font:14px ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+button{background:var(--acc);color:#04210f;border:0;border-radius:10px;padding:9px 18px;font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:none;border:1px solid var(--line);color:var(--fg)}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.actions{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+footer{color:var(--mut);font-size:13px;text-align:center;margin-top:24px}
+@media (max-width:520px){.chips{margin-left:0}.time{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><circle cx="12" cy="11" r="2.6"/></svg>
+    <h1>Sentinel</h1>
+    <div class="chips" id="chips" aria-label="What is active"></div>
+  </header>
+
+  <div class="banner" id="banner" role="status" aria-live="polite"><b>Connecting…</b><span>Waiting for Sentinel.</span></div>
+  <div class="tip" id="tip" hidden>Running without administrator rights. Sentinel still works, but it checks twice a second instead of instantly, and it cannot see other users' programs. For full protection, restart it with <code>sudo</code>.</div>
+
+  <div class="tiles">
+    <div class="tile" id="tAlert"><div class="n" id="nAlert">0</div><div class="l">Alerts</div></div>
+    <div class="tile" id="tWarn"><div class="n" id="nWarn">0</div><div class="l">Warnings</div></div>
+    <div class="tile"><div class="n" id="nInfo">0</div><div class="l">Routine events seen</div></div>
+  </div>
+
+  <section aria-labelledby="hFeed">
+    <div class="bar">
+      <div><h2 id="hFeed">Live activity</h2><p class="sub">New programs, connections and file changes appear here as they happen.</p></div>
+      <label class="toggle"><input type="checkbox" id="showInfo"> Show routine activity</label>
+    </div>
+    <div class="feed" id="feed"></div>
+  </section>
+
+  <section aria-labelledby="hConn">
+    <h2 id="hConn">Who is talking to the internet</h2>
+    <p class="sub">Programs with open connections right now. Open one to see the servers it talks to.</p>
+    <div id="conns"></div>
+  </section>
+
+  <section id="canarySec" aria-labelledby="hCan" hidden>
+    <h2 id="hCan">Folders under ransomware watch</h2>
+    <p class="sub">Sentinel alerts you if files in these folders are encrypted, mass-edited, or if the hidden decoy files are touched.</p>
+    <div id="canaries"></div>
+  </section>
+
+  <section aria-labelledby="hGuard">
+    <h2 id="hGuard">Check text before you paste or run it</h2>
+    <p class="sub">Finds passwords and API keys, prompt-injection tricks, and dangerous commands. Nothing leaves this computer.</p>
+    <textarea id="gIn" placeholder="Paste text here, for example something you are about to send to an AI tool or a command you copied from a website." aria-label="Text to check"></textarea>
+    <div class="actions"><button id="gGo" type="button">Check</button></div>
+    <div id="gOut" aria-live="polite"></div>
+  </section>
+
+  <footer>Everything stays on this computer. This page is only reachable from here.</footer>
+</main>
+
+<script>
+(function(){
+  var TOKEN="__TOKEN__";
+  var $=function(id){return document.getElementById(id)};
+  // All dynamic data is written with textContent, never as HTML.
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+  function api(path,opts){
+    opts=opts||{};opts.headers=Object.assign({"X-Token":TOKEN},opts.headers||{});
+    return fetch(path,opts).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()});
+  }
+
+  var events=[],last=0,connected=false;
+
+  function chip(text,kind){return el("span","chip "+(kind||""),text)}
+  function renderStatus(s){
+    var c=$("chips");c.textContent="";
+    c.appendChild(chip(s.process_events?"Programs: instant":"Programs: checked often",s.process_events?"ok":"warn"));
+    c.appendChild(chip(s.ebpf?"Connections: instant":"Connections: checked often",s.ebpf?"ok":"warn"));
+    if(s.strict)c.appendChild(chip("Strict mode","ok"));
+    c.appendChild(chip("v"+s.version));
+    $("tip").hidden=s.root;
+    var cs=$("canarySec");cs.hidden=!s.canary.length;
+    var box=$("canaries");box.textContent="";
+    s.canary.forEach(function(d){var r=el("div","row");r.appendChild(el("span","badge good","watching"));r.appendChild(el("span","msg",d));box.appendChild(r)});
+    $("nAlert").textContent=s.counts.alert;$("nWarn").textContent=s.counts.warn;$("nInfo").textContent=s.counts.info;
+    $("tAlert").className="tile"+(s.counts.alert?" red":"");
+    $("tWarn").className="tile"+(s.counts.warn?" amb":"");
+    var b=$("banner");b.textContent="";
+    if(s.counts.alert){
+      b.className="banner bad";
+      b.appendChild(el("b",null,s.counts.alert+(s.counts.alert===1?" alert needs":" alerts need")+" your attention"));
+      b.appendChild(el("span",null,"Look at the red items in the activity list below."));
+    }else{
+      b.className="banner good";
+      b.appendChild(el("b",null,"All clear"));
+      b.appendChild(el("span",null,"Nothing suspicious so far. Sentinel is watching."));
+    }
+  }
+
+  function renderFeed(){
+    var feed=$("feed"),all=$("showInfo").checked;
+    feed.textContent="";
+    var shown=events.filter(function(e){return all||e.level!=="info"}).slice().reverse().slice(0,200);
+    if(!shown.length){feed.appendChild(el("div","empty",all?"Nothing has happened yet.":"Nothing suspicious. Quiet is good."));return}
+    shown.forEach(function(e){
+      var r=el("div","row");
+      r.appendChild(el("span","time",e.time));
+      r.appendChild(el("span","badge "+e.level,e.level==="alert"?"alert":e.level==="warn"?"warning":"info"));
+      r.appendChild(el("span","msg",e.msg));
+      feed.appendChild(r);
+    });
+  }
+
+  function renderConns(d){
+    var box=$("conns");
+    // keep open/closed state across refreshes
+    var open={};Array.prototype.forEach.call(box.querySelectorAll("details"),function(x){open[x.dataset.app]=x.open});
+    box.textContent="";
+    if(!d.apps.length){box.appendChild(el("div","empty","No open connections right now."));return}
+    d.apps.forEach(function(a){
+      var det=el("details");det.dataset.app=a.name;det.open=!!open[a.name];
+      var sm=el("summary");
+      sm.appendChild(el("span","app",a.name));
+      var ext=a.remotes.filter(function(r){return r.external}).length;
+      sm.appendChild(el("span","cnt",ext?ext+(ext===1?" outside server":" outside servers"):"local only"));
+      if(ext&&!a.allowed)sm.appendChild(el("span","badge warn","not on your allowlist"));
+      if(a.allowed)sm.appendChild(el("span","badge good","allowed"));
+      if(a.remotes.some(function(r){return r.note}))sm.appendChild(el("span","badge alert","suspicious port"));
+      det.appendChild(sm);
+      a.remotes.forEach(function(r){
+        var line=el("div","remote"+(r.external?" ext":""),r.ip+":"+r.port+(r.external?"":"  (this computer or local network)"));
+        if(r.note)line.appendChild(el("span","why","  ← "+r.note));
+        det.appendChild(line);
+      });
+      box.appendChild(det);
+    });
+  }
+
+  function guardRender(d){
+    var out=$("gOut");out.textContent="";
+    if(d.clean){var ok=el("div","banner good");ok.appendChild(el("b",null,"Looks clean"));ok.appendChild(el("span",null,"No secrets, tricks or dangerous commands found."));out.appendChild(ok);return}
+    var head=el("div","banner bad");head.style.marginTop="14px";
+    head.appendChild(el("b",null,d.findings.length+(d.findings.length===1?" problem found":" problems found")));
+    head.appendChild(el("span",null,"Do not paste or run this as it is."));out.appendChild(head);
+    d.findings.forEach(function(f){
+      var r=el("div","row");
+      var kind=f.kind==="SECRET"?"Secret":f.kind==="INJECTION"?"Trick":"Dangerous";
+      r.appendChild(el("span","badge "+(f.kind==="INJECTION"?"warn":"alert"),kind));
+      r.appendChild(el("span","msg",f.label+" (line "+f.line+"): "+f.snippet));
+      out.appendChild(r);
+    });
+    if(d.redacted!==null){
+      var ta=el("textarea");ta.readOnly=true;ta.value=d.redacted;ta.style.marginTop="12px";ta.setAttribute("aria-label","Text with secrets hidden");
+      out.appendChild(ta);
+      var act=el("div","actions");var cp=el("button","ghost","Copy text with secrets hidden");cp.type="button";
+      cp.addEventListener("click",function(){
+        try{navigator.clipboard.writeText(d.redacted).then(function(){cp.textContent="Copied"},function(){ta.select();cp.textContent="Press Ctrl+C"})}
+        catch(e){ta.select();cp.textContent="Press Ctrl+C"}
+      });
+      act.appendChild(cp);out.appendChild(act);
+    }
+  }
+
+  function poll(){
+    api("/api/events?since="+last).then(function(d){
+      connected=true;
+      if(d.events.length){events=events.concat(d.events).slice(-500);renderFeed()}
+      last=d.last;
+    }).catch(function(){connected=false;var b=$("banner");b.className="banner";b.textContent="";b.appendChild(el("b",null,"Lost contact"));b.appendChild(el("span",null,"Is Sentinel still running in your terminal?"))});
+    api("/api/status").then(renderStatus).catch(function(){});
+  }
+  function pollConns(){api("/api/connections").then(renderConns).catch(function(){})}
+
+  $("showInfo").addEventListener("change",renderFeed);
+  $("gGo").addEventListener("click",function(){
+    var t=$("gIn").value;if(!t.trim())return;
+    api("/api/guard",{method:"POST",body:t,headers:{"Content-Type":"text/plain"}}).then(guardRender).catch(function(){
+      var o=$("gOut");o.textContent="";o.appendChild(el("div","empty","Could not check the text. Is Sentinel still running?"))});
+  });
+
+  renderFeed();poll();pollConns();
+  setInterval(poll,1000);setInterval(pollConns,3000);
+})();
+</script>
+</body>
+</html>

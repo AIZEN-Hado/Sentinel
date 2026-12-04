@@ -6,8 +6,13 @@ use regex::Regex;
 use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+
+/// What the running monitor managed to turn on (shown by the dashboard).
+pub static PROC_EVENTS_ON: AtomicBool = AtomicBool::new(false);
+pub static EBPF_ON: AtomicBool = AtomicBool::new(false);
 
 const TEMP_DIRS: &[&str] = &["/tmp/", "/dev/shm/", "/var/tmp/"];
 
@@ -198,16 +203,25 @@ pub fn run(interval_ms: u64, strict: bool, quiet: bool) {
     let me = std::process::id();
     let events = ProcEvents::open();
     match &events {
-        Ok(_) => alert(Level::Info, "programs starting: event-driven (kernel process events)"),
+        Ok(_) => {
+            PROC_EVENTS_ON.store(true, Ordering::Relaxed);
+            alert(Level::Info, "programs starting: event-driven (kernel process events)")
+        }
         Err(e) => alert(Level::Warn, &format!("process events unavailable ({e}); polling instead. Run as root for instant detection.")),
     }
     let mut tracer = match ConnectTracer::open() {
         Ok(t) => {
+            EBPF_ON.store(true, Ordering::Relaxed);
             alert(Level::Info, "connections starting: event-driven (eBPF), with the exact program behind each");
             Some(t)
         }
         Err(e) => {
-            alert(Level::Warn, &format!("eBPF unavailable ({e}); checking /proc every {interval_ms} ms instead."));
+            let hint = if e.contains("tracefs") {
+                " To enable it: sudo mount -t tracefs nodev /sys/kernel/tracing."
+            } else {
+                ""
+            };
+            alert(Level::Warn, &format!("eBPF unavailable ({e}); checking /proc every {interval_ms} ms instead.{hint}"));
             None
         }
     };

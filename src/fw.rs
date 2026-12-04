@@ -4,7 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
 
 
-pub fn report() {
+pub struct App {
+    pub name: String,
+    pub allowed: bool,
+    pub remotes: Vec<(IpAddr, u16, Option<&'static str>)>,
+}
+
+/// Established TCP connections grouped by the program that owns them.
+pub fn snapshot() -> Vec<App> {
     let owners = socket_owners();
     let allow = load_allow();
     let mut by_app: BTreeMap<String, BTreeSet<(IpAddr, u16)>> = BTreeMap::new();
@@ -15,19 +22,30 @@ pub fn report() {
             .unwrap_or_else(|| "(unknown - run as root)".to_string());
         by_app.entry(name).or_default().insert(c.remote);
     }
-    if by_app.is_empty() {
+    by_app
+        .into_iter()
+        .map(|(name, remotes)| App {
+            allowed: allow.contains(&name),
+            remotes: remotes
+                .into_iter()
+                .map(|(ip, port)| (ip, port, BAD_PORTS.iter().find(|(p, _)| *p == port).map(|(_, w)| *w)))
+                .collect(),
+            name,
+        })
+        .collect()
+}
+
+pub fn report() {
+    let apps = snapshot();
+    if apps.is_empty() {
         println!("No established TCP connections.");
     }
-    for (name, remotes) in &by_app {
-        let external = remotes.iter().filter(|(ip, _)| !is_private(ip)).count();
-        let flag = if allow.contains(name) { "" } else { "  (not on allowlist)" };
-        println!("{name}: {} connection(s), {external} external{flag}", remotes.len());
-        for (ip, port) in remotes {
-            let note = BAD_PORTS
-                .iter()
-                .find(|(p, _)| p == port)
-                .map(|(_, w)| format!("  <- {w}"))
-                .unwrap_or_default();
+    for app in &apps {
+        let external = app.remotes.iter().filter(|(ip, _, _)| !is_private(ip)).count();
+        let flag = if app.allowed { "" } else { "  (not on allowlist)" };
+        println!("{}: {} connection(s), {external} external{flag}", app.name, app.remotes.len());
+        for (ip, port, note) in &app.remotes {
+            let note = note.map(|w| format!("  <- {w}")).unwrap_or_default();
             println!("    {ip}:{port}{note}");
         }
     }

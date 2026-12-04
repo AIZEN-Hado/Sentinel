@@ -2,6 +2,7 @@
 compile_error!("Sentinel is Linux-only (it uses /proc, netlink and inotify).");
 
 mod canary;
+mod dashboard;
 mod ebpf;
 mod entropy;
 mod fw;
@@ -22,6 +23,7 @@ USAGE
   sentinel canary watch DIR [--freeze] [--mass N]         ransomware canary (instant, inotify)
   sentinel canary check DIR                               compare a folder with its baseline
   sentinel guard  [FILE|-] [--redact]                     secrets, prompt injection, dangerous commands
+  sentinel dashboard [--port N] [--canary DIR]... [--strict]   simple web dashboard, this computer only
 
 Read-only unless you pass --freeze (pauses a process; undo with kill -CONT).
 Run `watch` as root for instant detection and to see other users' connections.
@@ -41,7 +43,7 @@ fn positional(args: &[String]) -> Vec<String> {
     for a in args {
         if skip {
             skip = false;
-        } else if a == "--interval" || a == "--mass" {
+        } else if a == "--interval" || a == "--mass" || a == "--port" || a == "--canary" {
             skip = true;
         } else if !a.starts_with("--") || a == "-" {
             out.push(a.clone());
@@ -96,6 +98,16 @@ fn main() -> ExitCode {
                 2
             }
         },
+        "dashboard" => {
+            let port = value(rest, "--port").and_then(|v| v.parse().ok()).unwrap_or(7777u16);
+            let dirs: Vec<String> = rest
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| *a == "--canary")
+                .filter_map(|(i, _)| rest.get(i + 1).cloned())
+                .collect();
+            dashboard::run(port, dirs, flag(rest, "--strict"), 20)
+        }
         "guard" => guard::run(pos.first().map(|s| s.as_str()), flag(rest, "--redact")),
         other => {
             eprintln!("sentinel: unknown command '{other}'\n\n{USAGE}");

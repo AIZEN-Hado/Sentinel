@@ -92,6 +92,15 @@ pub fn scan(text: &str) -> Vec<Finding> {
     out
 }
 
+/// What is safe to show for a finding: secrets are never shown in full.
+pub fn snippet(f: &Finding) -> String {
+    if f.kind == "SECRET" {
+        format!("{}…******", clip(&f.text, 4))
+    } else {
+        clip(&f.text, 70)
+    }
+}
+
 pub fn redact(text: &str, findings: &[Finding]) -> (String, usize) {
     let mut spans: Vec<(usize, usize)> =
         findings.iter().filter(|f| f.kind == "SECRET").map(|f| (f.start, f.end)).collect();
@@ -135,11 +144,7 @@ pub fn run(file: Option<&str>, do_redact: bool) -> i32 {
         return 0;
     }
     for f in &findings {
-        let shown = if f.kind == "SECRET" {
-            format!("{}…******", clip(&f.text, 4)) // never print the secret itself
-        } else {
-            clip(&f.text, 70)
-        };
+        let shown = snippet(f);
         let level = if f.kind == "INJECTION" { Level::Warn } else { Level::Alert };
         alert(level, &format!("{}: {} on line {}: '{}'", f.kind, f.label, f.line, shown));
     }

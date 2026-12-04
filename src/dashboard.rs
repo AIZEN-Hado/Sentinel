@@ -235,6 +235,9 @@ pub fn run(port: u16, canaries: Vec<String>, strict: bool, mass: usize) -> i32 {
     set_quiet(true); // the page shows events; do not also spam the terminal
 
     std::thread::spawn(move || watch::run(500, strict, false));
+    std::thread::spawn(|| {
+        crate::sidechannel::monitor(&crate::sidechannel::Config::default(), None, false);
+    });
     for dir in &canaries {
         let dir = dir.clone();
         std::thread::spawn(move || {

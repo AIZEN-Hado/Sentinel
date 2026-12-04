@@ -8,6 +8,7 @@ mod entropy;
 mod fw;
 mod guard;
 mod procfs;
+mod sidechannel;
 mod util;
 mod watch;
 
@@ -17,11 +18,13 @@ const USAGE: &str = "\
 Sentinel - lightweight, event-driven security toolkit for Linux
 
 USAGE
-  sentinel watch  [--interval MS] [--strict] [--quiet]   new programs + outbound connections
+  sentinel watch  [--interval MS] [--strict] [--quiet] [--cache]   new programs + outbound connections
   sentinel fw     report | allow APP... | nft IP...       who talks to whom; rules to review
   sentinel canary init DIR                                create decoys and baseline a folder
   sentinel canary watch DIR [--freeze] [--mass N]         ransomware canary (instant, inotify)
   sentinel canary check DIR                               compare a folder with its baseline
+  sentinel sidechannel [--selftest] [--verbose] [--interval MS] [--mpki N] [--ratio F] [--windows N]
+                                                          cache side-channel (Flush+Reload) detector
   sentinel guard  [FILE|-] [--redact]                     secrets, prompt injection, dangerous commands
   sentinel dashboard [--port N] [--canary DIR]... [--strict]   simple web dashboard, this computer only
 
@@ -43,7 +46,7 @@ fn positional(args: &[String]) -> Vec<String> {
     for a in args {
         if skip {
             skip = false;
-        } else if a == "--interval" || a == "--mass" || a == "--port" || a == "--canary" {
+        } else if a == "--interval" || a == "--mass" || a == "--port" || a == "--canary" || a == "--mpki" || a == "--ratio" || a == "--windows" {
             skip = true;
         } else if !a.starts_with("--") || a == "-" {
             out.push(a.clone());
@@ -71,6 +74,11 @@ fn main() -> ExitCode {
         }
         "watch" => {
             let ms = value(rest, "--interval").and_then(|v| v.parse().ok()).unwrap_or(500u64).max(50);
+            if flag(rest, "--cache") {
+                std::thread::spawn(|| {
+                    sidechannel::monitor(&sidechannel::Config::default(), None, false);
+                });
+            }
             watch::run(ms, flag(rest, "--strict"), flag(rest, "--quiet"));
             0
         }
@@ -107,6 +115,18 @@ fn main() -> ExitCode {
                 .filter_map(|(i, _)| rest.get(i + 1).cloned())
                 .collect();
             dashboard::run(port, dirs, flag(rest, "--strict"), 20)
+        }
+        "sidechannel" => {
+            let d = sidechannel::Config::default();
+            let cfg = sidechannel::Config {
+                interval_ms: value(rest, "--interval").and_then(|v| v.parse().ok()).unwrap_or(d.interval_ms).max(200),
+                mpki: value(rest, "--mpki").and_then(|v| v.parse().ok()).unwrap_or(d.mpki),
+                ratio: value(rest, "--ratio").and_then(|v| v.parse().ok()).unwrap_or(d.ratio).clamp(0.0, 1.0),
+                windows: value(rest, "--windows").and_then(|v| v.parse().ok()).unwrap_or(d.windows).max(1),
+                verbose: flag(rest, "--verbose"),
+                ..d
+            };
+            sidechannel::cli(cfg, flag(rest, "--selftest"))
         }
         "guard" => guard::run(pos.first().map(|s| s.as_str()), flag(rest, "--redact")),
         other => {

@@ -1,12 +1,13 @@
+use crate::ebpf::ConnectTracer;
 use crate::guard::PIPE_SH;
 use crate::procfs::{all_pids, connections, BAD_PORTS, info, is_private, socket_owners, ProcInfo};
 use crate::util::{alert, clip, load_allow, Level};
 use regex::Regex;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::net::IpAddr;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const TEMP_DIRS: &[&str] = &["/tmp/", "/dev/shm/", "/var/tmp/"];
 
@@ -94,17 +95,17 @@ impl ProcEvents {
         }
     }
 
-    /// Wait up to `ms` for events, then return pids that just exec'd.
-    fn wait_execs(&self, ms: i32) -> Vec<u32> {
+    fn fd(&self) -> i32 {
+        self.fd
+    }
+
+    /// Non-blocking: pids that exec'd since the last call.
+    fn drain_execs(&self) -> Vec<u32> {
         let mut out = Vec::new();
-        // SAFETY: pollfd and buffers outlive the calls; recvfrom bounds are respected.
-        unsafe {
-            let mut p = libc::pollfd { fd: self.fd, events: libc::POLLIN, revents: 0 };
-            if libc::poll(&mut p, 1, ms) <= 0 {
-                return out;
-            }
-            let mut buf = [0u8; 4096];
-            loop {
+        let mut buf = [0u8; 4096];
+        loop {
+            // SAFETY: buf is valid for buf.len() bytes; from/flen are valid out-params.
+            let (n, from) = unsafe {
                 let mut from: libc::sockaddr_nl = std::mem::zeroed();
                 let mut flen = std::mem::size_of::<libc::sockaddr_nl>() as u32;
                 let n = libc::recvfrom(
@@ -115,18 +116,19 @@ impl ProcEvents {
                     &mut from as *mut _ as *mut libc::sockaddr,
                     &mut flen,
                 );
-                if n < 0 {
-                    break;
-                }
-                // Only trust datagrams that really come from the kernel (pid 0).
-                if from.nl_pid != 0 || (n as usize) < 56 {
-                    continue;
-                }
-                let b = &buf[..n as usize];
-                let what = u32::from_ne_bytes(b[36..40].try_into().unwrap());
-                if what == Self::PROC_EVENT_EXEC {
-                    out.push(i32::from_ne_bytes(b[52..56].try_into().unwrap()) as u32);
-                }
+                (n, from)
+            };
+            if n < 0 {
+                break;
+            }
+            // Only trust datagrams that really come from the kernel (pid 0).
+            if from.nl_pid != 0 || (n as usize) < 56 {
+                continue;
+            }
+            let b = &buf[..n as usize];
+            let what = u32::from_ne_bytes(b[36..40].try_into().unwrap());
+            if what == Self::PROC_EVENT_EXEC {
+                out.push(i32::from_ne_bytes(b[52..56].try_into().unwrap()) as u32);
             }
         }
         out
@@ -157,34 +159,90 @@ fn report_exec(p: &ProcInfo, quiet: bool) {
     }
 }
 
+/// Shared by the event path and the /proc scan, so one connection is reported once.
+struct ConnReporter {
+    allow: BTreeSet<String>,
+    strict: bool,
+    quiet: bool,
+    reported: HashSet<(String, IpAddr, u16)>,
+}
+
+impl ConnReporter {
+    fn report(&mut self, name: &str, exe: &str, pid: Option<u32>, ip: IpAddr, port: u16) {
+        if is_private(&ip) || !self.reported.insert((name.to_string(), ip, port)) {
+            return; // local traffic, or same app + same server already shown
+        }
+        let mut why = Vec::new();
+        if let Some((_, what)) = BAD_PORTS.iter().find(|(p, _)| *p == port) {
+            why.push(format!("remote port {port} = {what}"));
+        }
+        if TEMP_DIRS.iter().any(|d| exe.starts_with(d)) {
+            why.push("connection made by a program in a temp dir".to_string());
+        }
+        if self.strict && !self.allow.contains(name) {
+            why.push("app not on allowlist (see `sentinel fw allow`)".to_string());
+        }
+        let who = pid.map(|p| p.to_string()).unwrap_or_else(|| "?".into());
+        let line = format!("{name}[{who}] -> {ip}:{port}");
+        if why.is_empty() {
+            if !self.quiet {
+                alert(Level::Info, &line);
+            }
+        } else {
+            alert(Level::Alert, &format!("{line} | {}", why.join("; ")));
+        }
+    }
+}
+
 pub fn run(interval_ms: u64, strict: bool, quiet: bool) {
     let me = std::process::id();
-    let allow = load_allow();
     let events = ProcEvents::open();
     match &events {
-        Ok(_) => alert(Level::Info, "exec monitoring: event-driven (kernel process events)"),
+        Ok(_) => alert(Level::Info, "programs starting: event-driven (kernel process events)"),
         Err(e) => alert(Level::Warn, &format!("process events unavailable ({e}); polling instead. Run as root for instant detection.")),
     }
-    alert(
-        Level::Info,
-        &format!("connections checked every {interval_ms} ms ({}). Ctrl-C to stop.", if strict { "strict: unlisted apps flagged" } else { "normal" }),
-    );
+    let mut tracer = match ConnectTracer::open() {
+        Ok(t) => {
+            alert(Level::Info, "connections starting: event-driven (eBPF), with the exact program behind each");
+            Some(t)
+        }
+        Err(e) => {
+            alert(Level::Warn, &format!("eBPF unavailable ({e}); checking /proc every {interval_ms} ms instead."));
+            None
+        }
+    };
+    alert(Level::Info, &format!("{}. Ctrl-C to stop.", if strict { "strict mode: unlisted apps are flagged" } else { "normal mode" }));
 
+    let mut rep = ConnReporter { allow: load_allow(), strict, quiet, reported: HashSet::new() };
     let mut known: HashSet<u32> = all_pids().into_iter().collect();
     let mut seen_conns: HashSet<((IpAddr, u16), (IpAddr, u16))> = HashSet::new();
-    let mut reported: HashSet<(String, IpAddr, u16)> = HashSet::new();
+    let mut last_scan = Instant::now() - Duration::from_secs(60);
 
     loop {
+        // Sleep until either kernel event source has something, or the scan is due.
+        let mut fds: Vec<libc::pollfd> = Vec::new();
+        if let Ok(ev) = &events {
+            fds.push(libc::pollfd { fd: ev.fd(), events: libc::POLLIN, revents: 0 });
+        }
+        if let Some(t) = &tracer {
+            fds.push(libc::pollfd { fd: t.fd(), events: libc::POLLIN, revents: 0 });
+        }
+        if fds.is_empty() {
+            std::thread::sleep(Duration::from_millis(interval_ms));
+        } else {
+            // SAFETY: fds is a valid slice of pollfd for the duration of the call.
+            unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, interval_ms as i32) };
+        }
+
         match &events {
             Ok(ev) => {
-                for pid in ev.wait_execs(interval_ms as i32) {
+                for pid in ev.drain_execs() {
                     if pid != me {
                         report_exec(&info(pid), quiet);
                     }
                 }
             }
             Err(_) => {
-                std::thread::sleep(Duration::from_millis(interval_ms));
                 let now: HashSet<u32> = all_pids().into_iter().collect();
                 for pid in now.difference(&known) {
                     if *pid != me {
@@ -195,37 +253,28 @@ pub fn run(interval_ms: u64, strict: bool, quiet: bool) {
             }
         }
 
-        let mut owners = None;
-        for c in connections() {
-            if !seen_conns.insert((c.local, c.remote)) || is_private(&c.remote.0) {
-                continue;
-            }
-            let owners = owners.get_or_insert_with(socket_owners);
-            let p = owners.get(&c.inode).map(|&pid| info(pid));
-            let (name, exe, pid) = match &p {
-                Some(p) => (p.name.clone(), p.exe.clone(), p.pid.to_string()),
-                None => ("?".to_string(), String::new(), "?".to_string()),
-            };
-            if !reported.insert((name.clone(), c.remote.0, c.remote.1)) {
-                continue; // same app, same server: one line is enough
-            }
-            let mut why = Vec::new();
-            if let Some((_, what)) = BAD_PORTS.iter().find(|(port, _)| *port == c.remote.1) {
-                why.push(format!("remote port {} = {what}", c.remote.1));
-            }
-            if TEMP_DIRS.iter().any(|d| exe.starts_with(d)) {
-                why.push("connection made by a program in a temp dir".to_string());
-            }
-            if strict && !allow.contains(&name) {
-                why.push("app not on allowlist (see `sentinel fw allow`)".to_string());
-            }
-            let line = format!("{name}[{pid}] -> {}:{}", c.remote.0, c.remote.1);
-            if why.is_empty() {
-                if !quiet {
-                    alert(Level::Info, &line);
+        if let Some(t) = tracer.as_mut() {
+            for e in t.drain() {
+                if e.pid != me {
+                    let exe = info(e.pid).exe; // may be empty if it already exited
+                    rep.report(&e.comm, &exe, Some(e.pid), e.ip, e.port);
                 }
-            } else {
-                alert(Level::Alert, &format!("{line} | {}", why.join("; ")));
+            }
+        }
+
+        // Safety net (and the only path without eBPF): scan /proc/net/tcp.
+        if last_scan.elapsed() >= Duration::from_millis(interval_ms) {
+            last_scan = Instant::now();
+            let mut owners = None;
+            for c in connections() {
+                if !seen_conns.insert((c.local, c.remote)) || is_private(&c.remote.0) {
+                    continue;
+                }
+                let owners = owners.get_or_insert_with(socket_owners);
+                match owners.get(&c.inode).map(|&pid| info(pid)) {
+                    Some(p) => rep.report(&p.name, &p.exe, Some(p.pid), c.remote.0, c.remote.1),
+                    None => rep.report("?", "", None, c.remote.0, c.remote.1),
+                }
             }
         }
     }

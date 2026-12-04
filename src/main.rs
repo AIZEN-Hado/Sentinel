@@ -2,6 +2,7 @@
 compile_error!("Sentinel is Linux-only (it uses /proc, netlink and inotify).");
 
 mod canary;
+mod ebpf;
 mod entropy;
 mod fw;
 mod guard;

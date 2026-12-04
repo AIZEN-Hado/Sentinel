@@ -2,7 +2,7 @@
   <img src="assets/banner.svg" alt="Sentinel: lightweight security for Linux" width="100%">
 </p>
 
-Sentinel is a small defensive toolkit for Linux. It is a single Rust binary of about 1.6 MB, and it hears about new programs and file changes the moment the kernel does, instead of checking every few seconds.
+Sentinel is a small defensive toolkit for Linux. It is a single Rust binary of about 2 MB, and it hears about new programs, new connections and file changes the moment the kernel does, instead of checking every few seconds.
 
 It only reads and alerts unless you tell it to do more. It sits next to your antivirus. It does not replace one.
 
@@ -10,6 +10,7 @@ It only reads and alerts unless you tell it to do more. It sits next to your ant
 
 ```bash
 cargo build --release          # binary lands in target/release/sentinel
+cargo build --release --no-default-features   # lean build without eBPF (1.6 MB)
 
 sentinel watch                 # new programs and outbound connections
 sentinel fw report             # which app talks to which server
@@ -24,7 +25,7 @@ Run `watch` as root for instant detection and to see other users' connections.
 
 | Command | Watches for | What you get |
 | --- | --- | --- |
-| `watch` | Miners, reverse shells, `curl \| sh`, programs running from `/tmp`, deleted binaries, backdoor ports | A live alert with the reason |
+| `watch` | Miners, reverse shells, `curl \| sh`, programs running from `/tmp`, deleted binaries, connections to backdoor ports | A live alert with the reason and the exact program |
 | `fw` | Unknown apps making connections | A per-app report, an allowlist, and nftables rules to review |
 | `canary` | Decoy edits, mass file changes, files that suddenly look encrypted | An alert, and with `--freeze` the writing process is paused |
 | `canary check` | Any file changed since you took a baseline | A list of changed, new and missing files |
@@ -33,8 +34,9 @@ Run `watch` as root for instant detection and to see other users' connections.
 ## How it works
 
 - **Instant process detection.** As root, `watch` subscribes to the kernel's process events, so even a program that runs for 10 ms is seen. Without root it falls back to polling and tells you so.
+- **Instant connection detection.** With root, a tiny eBPF program (source in [`ebpf/`](ebpf/connect.bpf.c), compiled object included, so you do not need clang) reports every TCP connection the moment a program starts it, with the exact program and pid. It catches attempts that are gone within a millisecond, which a `/proc` scan can never see. If eBPF cannot load, `watch` says why and falls back to scanning every 500 ms.
 - **Instant file detection.** `canary` uses inotify, so it reacts as files are written. Encrypted-looking files are found by entropy, and real zip, image, video and PDF files are recognised and skipped so they do not cause false alarms.
-- **Small and checkable.** Three dependencies (`libc`, `regex`, `sha2`), 14 unit tests, and no `unsafe` outside the thin system-call layer.
+- **Small and checkable.** A handful of dependencies (`libc`, `regex`, `sha2`, plus `aya` for eBPF), 17 unit tests, and `unsafe` only in the thin system-call layer.
 
 ## Safe by default
 
@@ -45,7 +47,7 @@ Run `watch` as root for instant detection and to see other users' connections.
 
 ## Limits
 
-Sentinel uses simple rules, so a determined attacker can get around it. Connections are checked every 500 ms, so a very short-lived connection can be missed. `--freeze` only finds a process that still has the file open. It is Linux only, because it uses `/proc`, netlink and inotify.
+Sentinel uses simple rules, so a determined attacker can get around it. eBPF covers TCP only, needs root, Linux 5.8 or newer, and the kernel's tracefs mounted (the default on most distributions). Without it, a connection that lasts under 500 ms can be missed. `--freeze` only finds a process that still has the file open. It is Linux only, because it uses `/proc`, netlink and inotify.
 
 The first version, a single Python file, is kept in [`python/`](python/sentinel.py).
 

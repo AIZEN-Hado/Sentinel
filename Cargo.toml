@@ -9,6 +9,12 @@ license = "MIT"
 libc = "0.2"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
 sha2 = "0.10"
+aya = { version = "0.13", default-features = false, optional = true }
+
+[features]
+default = ["ebpf"]
+# Instant detection of short-lived connections. Build lean with --no-default-features.
+ebpf = ["dep:aya"]
 
 [profile.release]
 opt-level = 3

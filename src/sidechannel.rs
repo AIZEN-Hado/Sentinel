@@ -183,9 +183,27 @@ pub struct Config {
     pub verbose: bool,
 }
 
+/// Share of cache lookups that must miss, per CPU vendor. The kernel's generic cache counters mean
+/// different things: on Intel they count the last-level cache, where every Flush+Reload reload misses;
+/// on AMD they count L2, which also sees the loop's own hits, so the same self-test loop measured
+/// 57-58% on a Ryzen 5 5600H (Zen 3), with 190 misses per 1000 instructions.
+fn default_ratio() -> f64 {
+    match cpu_vendor().as_deref() {
+        Some("AuthenticAMD") | Some("HygonGenuine") => 0.5,
+        _ => 0.6,
+    }
+}
+
+fn cpu_vendor() -> Option<String> {
+    std::fs::read_to_string("/proc/cpuinfo")
+        .ok()?
+        .lines()
+        .find_map(|l| l.strip_prefix("vendor_id")?.split(':').nth(1).map(|v| v.trim().to_string()))
+}
+
 impl Default for Config {
     fn default() -> Self {
-        Config { interval_ms: 1000, mpki: 20.0, ratio: 0.6, windows: 3, top: 8, verbose: false }
+        Config { interval_ms: 1000, mpki: 20.0, ratio: default_ratio(), windows: 3, top: 8, verbose: false }
     }
 }
 
@@ -500,7 +518,7 @@ fn selftest(cfg: &Config) -> i32 {
         println!("Self-test passed: the loop was detected.");
         0
     } else {
-        println!("Self-test FAILED: the loop was not flagged. Run again with --verbose to see the measured numbers, then lower --mpki or --ratio.");
+        println!("Self-test FAILED: the loop was not flagged. Run again with --verbose to see the measured numbers, then lower --mpki or --ratio (e.g. --ratio 0.4).");
         1
     }
 }

@@ -121,7 +121,8 @@ fn main() -> ExitCode {
             let cfg = sidechannel::Config {
                 interval_ms: value(rest, "--interval").and_then(|v| v.parse().ok()).unwrap_or(d.interval_ms).max(200),
                 mpki: value(rest, "--mpki").and_then(|v| v.parse().ok()).unwrap_or(d.mpki),
-                ratio: value(rest, "--ratio").and_then(|v| v.parse().ok()).unwrap_or(d.ratio).clamp(0.0, 1.0),
+                // A fraction (0.5); 50 is read as 50%, so it isn't clamped to 1.0, which would never alert.
+                ratio: value(rest, "--ratio").and_then(|v| v.parse::<f64>().ok()).map(|r| if r > 1.0 { r / 100.0 } else { r }).unwrap_or(d.ratio).clamp(0.0, 1.0),
                 windows: value(rest, "--windows").and_then(|v| v.parse().ok()).unwrap_or(d.windows).max(1),
                 verbose: flag(rest, "--verbose"),
                 ..d

@@ -42,7 +42,7 @@ footer a{color:var(--fg)}
 <main>
   <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><circle cx="12" cy="11" r="2.6"/></svg>
   <h1>Sentinel</h1>
-  <p class="lead">Lightweight security for Linux. One file, no dependencies. It watches, it tells you why, and it leaves the decisions to you.</p>
+  <p class="lead">Lightweight security for Linux. One small binary. It hears about new programs and file changes the instant the kernel does, tells you why, and leaves the decisions to you.</p>
   <div class="btns">
     <a class="btn pri" href="https://github.com/AIZEN-Hado/Sentinel">View on GitHub</a>
     <a class="btn" href="#start">Get started</a>
@@ -51,40 +51,41 @@ footer a{color:var(--fg)}
   <h2>What it does</h2>
   <div class="item">
     <h3>Watches processes and network</h3>
-    <p>Flags miners, reverse shells, programs running from temp folders, and traffic on backdoor ports.</p>
-    <div class="cmd"><code>python3 sentinel.py watch</code><button type="button">Copy</button></div>
+    <p>Flags miners, reverse shells, programs running from temp folders, and traffic on backdoor ports. As root it sees every program the instant it starts, even ones that live for milliseconds.</p>
+    <div class="cmd"><code>sentinel watch</code><button type="button">Copy</button></div>
   </div>
   <div class="item">
     <h3>Shows who talks to whom</h3>
     <p>A plain list of apps and the servers they connect to, with an allowlist and firewall rules you can review.</p>
-    <div class="cmd"><code>python3 sentinel.py fw report</code><button type="button">Copy</button></div>
+    <div class="cmd"><code>sentinel fw report</code><button type="button">Copy</button></div>
   </div>
   <div class="item">
     <h3>Catches ransomware early</h3>
     <p>Decoy files and change detection. If files start looking encrypted, it alerts and can pause the process doing it.</p>
-    <div class="cmd"><code>python3 sentinel.py canary watch ~/Documents --freeze</code><button type="button">Copy</button></div>
+    <div class="cmd"><code>sentinel canary watch ~/Documents --freeze</code><button type="button">Copy</button></div>
   </div>
   <div class="item">
     <h3>Guards against AI risk</h3>
     <p>Scans text for leaked keys, prompt injection and dangerous commands before you paste it or run it.</p>
-    <div class="cmd"><code>python3 sentinel.py guard prompt.txt</code><button type="button">Copy</button></div>
+    <div class="cmd"><code>sentinel guard prompt.txt</code><button type="button">Copy</button></div>
   </div>
 
   <h2 id="start">Get started</h2>
   <div class="cmd"><code>git clone https://github.com/AIZEN-Hado/Sentinel
 cd Sentinel
-python3 sentinel.py watch</code><button type="button">Copy</button></div>
+cargo build --release
+sudo ./target/release/sentinel watch</code><button type="button">Copy</button></div>
 
   <h2>Safe by default</h2>
   <ul>
     <li><b>Read-only.</b> The only action it can take is pausing a process, which you can undo.</li>
-    <li><b>No installs.</b> Python 3 standard library only.</li>
+    <li><b>Tiny and checkable.</b> About 1.6 MB, three dependencies, and tests for the detection logic.</li>
     <li><b>Firewall rules are printed, never applied.</b></li>
     <li><b>Secrets are never shown.</b> Reports mask what they find.</li>
   </ul>
 
   <h2>Honest limits</h2>
-  <p style="color:var(--mut)">Sentinel uses simple rules and checks every second or two. A determined attacker can get around it. Use it next to an antivirus, not instead of one. Linux only.</p>
+  <p style="color:var(--mut)">Sentinel uses simple rules, so a determined attacker can get around it, and connections are checked every half second. Use it next to an antivirus, not instead of one. Linux only.</p>
 
   <footer>MIT licensed. <a href="https://github.com/AIZEN-Hado/Sentinel">Source on GitHub</a>.</footer>
 </main>
